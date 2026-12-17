@@ -1,0 +1,18 @@
+{
+    "configurations": [
+        {
+            "name": "STM32F103 (arm-none-eabi-gcc)",
+            "includePath": [
+                "${workspaceFolder}/drivers/CMSIS",
+                "${workspaceFolder}/drivers/StdPeriph/inc",
+                "${workspaceFolder}/app"
+            ],
+            "defines": ["USE_STDPERIPH_DRIVER", "STM32F10X_MD"],
+            "compilerPath": "arm-none-eabi-gcc",
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "gcc-arm"
+        }
+    ],
+    "version": 4
+}
