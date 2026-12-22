@@ -55,7 +55,8 @@ static void oled_show_status(void)
     if (sd_status.mount_fr != FR_OK) {
         SSD1306_Printf(0, 40, SSD1306_WHITE, "Stage: %d  R1:%02X",
                        SD_GetInitStage(), SD_GetLastR1());
-        SSD1306_Printf(0, 50, SSD1306_WHITE, "1=idle 2=acmd41");
+        SSD1306_Printf(0, 50, SSD1306_WHITE, "CLK:%luMHz",
+                       (unsigned long)(SD_GetPCLK2() / 1000000));
         SSD1306_UpdateScreen();
         return;
     }
@@ -119,6 +120,7 @@ int main(void)
         BSP_UART_Printf((char *)"SD_Init stage=%d lastR1=0x%02X type=%d sect=%lu\r\n",
                         (int)SD_GetInitStage(), (int)SD_GetLastR1(),
                         (int)SD_GetType(), (unsigned long)SD_GetSectorCount());
+        BSP_UART_Printf((char *)"SYSCLK=%lu Hz\r\n", (unsigned long)SD_GetPCLK2());
         sd_status.done = 1;
         oled_show_status();
         while (1) {

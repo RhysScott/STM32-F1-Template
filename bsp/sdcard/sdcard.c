@@ -1,6 +1,9 @@
 #include "sdcard.h"
 #include "delay.h"
 
+extern uint32_t SystemCoreClock;
+void SystemCoreClockUpdate(void);
+
 /* ==================== 内部宏 ==================== */
 #define SD_DUMMY_BYTE           0xFF
 #define SD_BLOCK_SIZE           512
@@ -278,10 +281,31 @@ static uint32_t SD_GetSectorsFromCSD(void)
 
 /* ==================== 公共 API ==================== */
 
+/**
+ * 根据当前 PCLK2(SPI1 时钟) 计算初始化分频，使 SCK 落在 100~400kHz。
+ * 不依赖"系统一定是 72MHz"的假设——板子无 HSE 晶振时会退回 8MHz。
+ * 返回 SPI_BaudRatePrescaler_* 宏值。
+ */
+static uint16_t SD_InitPrescaler(void)
+{
+    uint32_t pclk2 = SystemCoreClock;   /* APB2 无预分时 PCLK2=SYSCLK */
+
+    if (pclk2 >= 72000000)
+        return SPI_BaudRatePrescaler_256;   /* 72MHz/256 = 281kHz */
+    if (pclk2 >= 36000000)
+        return SPI_BaudRatePrescaler_128;   /* 36MHz/128 = 281kHz */
+    if (pclk2 >= 16000000)
+        return SPI_BaudRatePrescaler_64;    /* 16MHz/64  = 250kHz */
+    if (pclk2 >= 8000000)
+        return SPI_BaudRatePrescaler_32;    /*  8MHz/32  = 250kHz */
+    return SPI_BaudRatePrescaler_16;        /*  4MHz/16  = 250kHz */
+}
+
 uint8_t SD_Init(void)
 {
     uint8_t ocr[4];
     uint8_t is_v2;
+    uint16_t init_prescaler;
 
     s_card_type = SD_TYPE_NONE;
     s_sector_count = 0;
@@ -307,8 +331,10 @@ uint8_t SD_Init(void)
     GPIO_Init(SD_GPIO_PORT, &gpio);
     SD_CS_DESELECT();
 
-    /* 2. SPI 低速初始化 */
-    SD_SPI_SetSpeed(SD_SPI_PRESCALER_INIT);
+    /* 2. SPI 低速初始化（按实际时钟动态选分频，确保 SCK≈250kHz） */
+    SystemCoreClockUpdate();
+    init_prescaler = SD_InitPrescaler();
+    SD_SPI_SetSpeed(init_prescaler);
 
     /* 3. 上电时序 + 进入 idle */
     Delay_ms(50);
@@ -389,6 +415,12 @@ uint8_t SD_GetInitStage(void)
 uint8_t SD_GetLastR1(void)
 {
     return s_last_r1;
+}
+
+uint32_t SD_GetPCLK2(void)
+{
+    SystemCoreClockUpdate();
+    return SystemCoreClock;
 }
 
 /* ---------------- 读块 ---------------- */

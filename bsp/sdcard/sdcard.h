@@ -60,5 +60,6 @@ uint8_t  SD_WriteBlock(const uint8_t *buf, uint32_t sector, uint8_t count);
 /* 诊断接口 */
 uint8_t  SD_GetInitStage(void);   /* 失败阶段 SD_STG_*；0=初始化成功 */
 uint8_t  SD_GetLastR1(void);      /* 最近一次命令的 R1（0xFF=超时无响应）*/
+uint32_t SD_GetPCLK2(void);       /* 实际系统时钟(Hz)，用于确认 HSE 是否起振 */
 
 #endif
