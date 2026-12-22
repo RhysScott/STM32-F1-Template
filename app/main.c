@@ -50,6 +50,16 @@ static void oled_show_status(void)
 
     SSD1306_Printf(0, 30, SSD1306_WHITE, "Mount: %s (%d)",
                    sd_status.mount_fr == FR_OK ? "OK" : "FAIL", sd_status.mount_fr);
+
+    /* 挂载失败时显示诊断：阶段 + 最近 R1，便于定位 */
+    if (sd_status.mount_fr != FR_OK) {
+        SSD1306_Printf(0, 40, SSD1306_WHITE, "Stage: %d  R1:%02X",
+                       SD_GetInitStage(), SD_GetLastR1());
+        SSD1306_Printf(0, 50, SSD1306_WHITE, "1=idle 2=acmd41");
+        SSD1306_UpdateScreen();
+        return;
+    }
+
     SSD1306_Printf(0, 40, SSD1306_WHITE, "Write: %s (%d)",
                    sd_status.write_fr == FR_OK ? "OK" : "FAIL", sd_status.write_fr);
     SSD1306_Printf(0, 50, SSD1306_WHITE, "Read : %s (%d)",
@@ -106,6 +116,9 @@ int main(void)
 
     if (fr != FR_OK) {
         BSP_UART_Printf((char *)"SD/FATFS init failed, halt.\r\n");
+        BSP_UART_Printf((char *)"SD_Init stage=%d lastR1=0x%02X type=%d sect=%lu\r\n",
+                        (int)SD_GetInitStage(), (int)SD_GetLastR1(),
+                        (int)SD_GetType(), (unsigned long)SD_GetSectorCount());
         sd_status.done = 1;
         oled_show_status();
         while (1) {

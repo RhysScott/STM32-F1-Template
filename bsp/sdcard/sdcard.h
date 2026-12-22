@@ -40,6 +40,14 @@ typedef enum {
 #define SD_ERR_ADDR         6   /* 地址越界 */
 #define SD_ERR_NOCARD       7   /* 无卡 */
 
+/* ==================== 初始化诊断 ==================== */
+/* 初始化失败阶段：定位卡在哪一步 */
+#define SD_STG_IDLE       1   /* CMD0 未进入 idle */
+#define SD_STG_ACMD41     2   /* CMD55/ACMD41 卡未就绪 */
+#define SD_STG_OCR        3   /* CMD58 读 OCR 失败 */
+#define SD_STG_BLOCKLEN   4   /* CMD16 设置块长失败 */
+#define SD_STG_CSD        5   /* CMD9 读 CSD/扇区数失败 */
+
 /* ==================== API ==================== */
 uint8_t  SD_Init(void);                                  /* 返回 SD_OK 或错误码 */
 SD_Type  SD_GetType(void);                               /* 获取当前卡类型 */
@@ -48,5 +56,9 @@ uint8_t  SD_IsReady(void);                               /* 1=就绪 */
 
 uint8_t  SD_ReadBlock(uint8_t *buf, uint32_t sector, uint8_t count);
 uint8_t  SD_WriteBlock(const uint8_t *buf, uint32_t sector, uint8_t count);
+
+/* 诊断接口 */
+uint8_t  SD_GetInitStage(void);   /* 失败阶段 SD_STG_*；0=初始化成功 */
+uint8_t  SD_GetLastR1(void);      /* 最近一次命令的 R1（0xFF=超时无响应）*/
 
 #endif

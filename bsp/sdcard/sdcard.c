@@ -39,6 +39,10 @@ static SD_Type  s_card_type = SD_TYPE_NONE;
 static uint32_t s_sector_count = 0;
 static uint8_t  s_initialized = 0;
 
+/* 诊断 */
+static uint8_t  s_init_stage = 0;    /* 失败阶段 SD_STG_*，0=成功 */
+static uint8_t  s_last_r1 = 0xFF;    /* 最近一次命令 R1 */
+
 /* ==================== 底层 SPI ==================== */
 
 /** 切换 SPI 时钟速率 */
@@ -141,6 +145,7 @@ static uint8_t SD_SendCmd(uint8_t cmd, uint32_t arg, uint8_t crc)
         if ((r1 & 0x80) == 0)
             break;
     }
+    s_last_r1 = r1;                 /* 诊断：记录本次 R1 */
     return r1;
 }
 
@@ -281,6 +286,8 @@ uint8_t SD_Init(void)
     s_card_type = SD_TYPE_NONE;
     s_sector_count = 0;
     s_initialized = 0;
+    s_init_stage = 0;
+    s_last_r1 = 0xFF;
 
     /* 1. GPIO 初始化 */
     RCC_APB2PeriphClockCmd(SD_GPIO_CLK | SD_SPI_CLK | RCC_APB2Periph_AFIO, ENABLE);
@@ -306,15 +313,19 @@ uint8_t SD_Init(void)
     /* 3. 上电时序 + 进入 idle */
     Delay_ms(50);
     SD_PowerOn();
-    if (!SD_GoIdle())
+    if (!SD_GoIdle()) {
+        s_init_stage = SD_STG_IDLE;
         return SD_ERR_INIT;
+    }
 
     /* 4. 电压检查，区分 1.x / 2.x */
     is_v2 = SD_CheckVoltage();
 
     /* 5. 卡就绪循环 */
-    if (!SD_WaitCardReady(is_v2))
+    if (!SD_WaitCardReady(is_v2)) {
+        s_init_stage = SD_STG_ACMD41;
         return SD_ERR_INIT;
+    }
 
     /* 6. 读 OCR 判断 SDSC/SDHC */
     if (SD_ReadOCR(ocr)) {
@@ -328,10 +339,14 @@ uint8_t SD_Init(void)
         s_card_type = is_v2 ? SD_TYPE_SDSC_V2 : SD_TYPE_SDSC_V1;
     }
 
+    /* 6. 读 OCR 判断 SDSC/SDHC —— 失败仅降级为 SDSC，不中止 */
+    /*    （上面已处理，此处保留阶段号定义） */
+
     /* 7. SDSC 需设置块长度 512；SDHC 固定 512 */
     if (s_card_type != SD_TYPE_SDHC) {
         if (SD_SendCmd(CMD16_SET_BLOCKLEN, SD_BLOCK_SIZE, 0xFF) != 0) {
             SD_CS_DESELECT();
+            s_init_stage = SD_STG_BLOCKLEN;
             return SD_ERR_INIT;
         }
         SD_CS_DESELECT();
@@ -339,8 +354,10 @@ uint8_t SD_Init(void)
 
     /* 8. 获取扇区总数 */
     s_sector_count = SD_GetSectorsFromCSD();
-    if (s_sector_count == 0)
+    if (s_sector_count == 0) {
+        s_init_stage = SD_STG_CSD;
         return SD_ERR_INIT;
+    }
 
     /* 9. 切换到高速 */
     SD_SPI_SetSpeed(SD_SPI_PRESCALER_FAST);
@@ -362,6 +379,16 @@ uint32_t SD_GetSectorCount(void)
 uint8_t SD_IsReady(void)
 {
     return s_initialized && (s_card_type != SD_TYPE_NONE);
+}
+
+uint8_t SD_GetInitStage(void)
+{
+    return s_init_stage;
+}
+
+uint8_t SD_GetLastR1(void)
+{
+    return s_last_r1;
 }
 
 /* ---------------- 读块 ---------------- */
