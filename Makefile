@@ -12,9 +12,12 @@ DEVICE_SUFFIX = md
 DEFS    = -D$(DEVICE_DEFINE) -DUSE_STDPERIPH_DRIVER
 # bsp 下各模块放在自己的子目录，递归收集 .c 和 include 路径
 BSP_DIRS    = $(shell find bsp -type d)
-INCS        = -Iapp $(addprefix -I,$(BSP_DIRS)) -Idrivers/CMSIS -Idrivers/StdPeriph/inc
+LIB_DIRS    = $(shell find libs -type d)
+INCS        = -Iapp $(addprefix -I,$(BSP_DIRS)) $(addprefix -I,$(LIB_DIRS)) \
+              -Idrivers/CMSIS -Idrivers/StdPeriph/inc
 
 C_SOURCES   = $(wildcard app/*.c) $(shell find bsp -name '*.c') \
+              $(shell find libs -name '*.c') \
               $(wildcard drivers/StdPeriph/src/*.c) \
               drivers/CMSIS/system_stm32f10x.c
 
